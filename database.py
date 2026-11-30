@@ -10,6 +10,8 @@ DATA_DIR = ROOT_DIR / "data"
 
 DB_PATH = DATA_DIR / "lol_coach.db"
 
+ALLOWED_TABLES = {"matches", "timelines"}
+
 def get_connection():
 
     DATA_DIR.mkdir(
@@ -45,8 +47,12 @@ def initialize_database():
                 )
             """)
 
-def save_match(match_id, data):
+def _save_data(table_name, match_id, data):
 
+    # 허용된 테이블인지 확인
+    _validate_table(table_name)
+
+    # Python 객체를 JSON 문자열로 반환
     json_data = json.dumps(
         data,
         ensure_ascii=False
@@ -56,8 +62,8 @@ def save_match(match_id, data):
 
         with connection:
 
-            connection.execute("""
-                INSERT INTO matches (
+            connection.execute(f"""
+                INSERT INTO {table_name} (
                     match_id,
                     data
                 )
@@ -69,64 +75,48 @@ def save_match(match_id, data):
                     cached_at = CURRENT_TIMESTAMP
             """, (match_id, json_data))
 
-def get_cached_match(match_id):
+def save_match(match_id, data):
 
-    with closing(get_connection()) as connection:
+    _save_data("matches", match_id, data)
 
-        cursor = connection.execute("""
-            SELECT data
-            FROM matches
-            WHERE match_id = ?
-        """, (match_id,))
-
-        row = cursor.fetchone()
-
-    if row is None:
-        return None
-
-    return json.loads(row[0])
 
 def save_timeline(match_id, data):
 
-    json_data = json.dumps(
-        data,
-        ensure_ascii=False
-    )
+    _save_data("timelines", match_id, data)
+
+def _get_cached_data(table_name, match_id):
+
+    _validate_table(table_name)
 
     with closing(get_connection()) as connection:
 
-        with connection:
-
-            connection.execute("""
-                INSERT INTO timelines (
-                    match_id,
-                    data
-                )
-                VALUES (?, ?)
-
-                ON CONFLICT(match_id)
-                DO UPDATE SET
-                    data = excluded.data,
-                    cached_at = CURRENT_TIMESTAMP
-            """, (match_id, json_data))
-
-def get_cached_timeline(match_id):
-
-    with closing(get_connection()) as connection:
-
-        cursor = connection.execute("""
-            SELECT data
-            FROM timelines
-            WHERE match_id = ?
-
-        """, (match_id,))
-
+        cursor = connection.execute(f"""
+                    SELECT data
+                    FROM {table_name}
+                    WHERE match_id = ?
+                """, (match_id,))
+        
         row = cursor.fetchone()
 
     if row is None:
         return None
-
+    
     return json.loads(row[0])
+
+
+def get_cached_match(match_id):
+
+    return _get_cached_data(
+        "matches",
+        match_id
+    )
+
+def get_cached_timeline(match_id):
+
+    return _get_cached_data(
+        "timelines",
+        match_id
+    )
 
 
 
@@ -149,3 +139,11 @@ if __name__ == "__main__":
 
         print("저장된 경기: ", match_count)
         print("저장된 타임라인: ", timeline_count)
+
+def _validate_table(table_name):
+
+    if table_name not in ALLOWED_TABLES:
+
+        raise ValueError(
+            f"허용되지 않은 테이블: {table_name}"
+        )
