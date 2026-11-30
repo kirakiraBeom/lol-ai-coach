@@ -147,3 +147,101 @@ def _validate_table(table_name):
         raise ValueError(
             f"허용되지 않은 테이블: {table_name}"
         )
+
+def get_cache_stats():
+
+    with closing(get_connection()) as connection:
+
+        match_count = connection.execute("""
+            SELECT COUNT(*)
+            FROM matches
+        """).fetchone()[0]
+
+        timeline_count = connection.execute("""
+            SELECT COUNT(*)
+            FROM timelines
+        """).fetchone()[0]
+
+        complete_count = connection.execute("""
+            SELECT COUNT(*)
+            FROM matches AS m
+            INNER JOIN timelines AS t
+                ON m.match_id = t.match_id
+        """).fetchone()[0]
+
+    return {
+        "matches": match_count,
+        "timelines": timeline_count,
+        "complete_matches": complete_count
+    }
+
+def get_cached_match_ids(require_timeline=False):
+
+    with closing(get_connection()) as connection:
+
+        if require_timeline:
+
+            cursor = connection.execute("""
+                SELECT m.match_id
+                FROM matches AS m
+                INNER JOIN timelines AS t
+                    ON m.match_id = t.match_id
+                ORDER BY m.cached_at DESC,
+                        m.match_id DESC
+            """)
+
+        else:
+
+            cursor = connection.execute("""
+                SELECT match_id
+                FROM matches
+                ORDER BY cached_at DESC,
+                        match_id DESC
+            """)
+
+        rows = cursor.fetchall()
+    return [row[0] for row in rows]
+
+def delete_cached_match(match_id):
+
+    with closing(get_connection()) as connection:
+
+        with connection:
+
+            timeline_cursor = connection.execute("""
+                DELETE FROM timelines
+                WHERE match_id = ?
+            """, (match_id,))
+
+            match_cursor = connection.execute("""
+                DELETE FROM matches
+                WHERE match_id = ?
+            """, (match_id,))
+
+            deleted_count = (
+                timeline_cursor.rowcount
+                + match_cursor.rowcount
+            )
+
+    return deleted_count
+
+def clear_cache():
+
+    with closing(get_connection()) as connection:
+
+        with connection:
+
+            timeline_cursor = connection.execute(
+                "DELETE FROM timelines"
+            )
+
+            match_cursor = connection.execute(
+                "DELETE FROM matches"
+            )
+
+            deleted_count = (
+                timeline_cursor.rowcount
+                + match_cursor.rowcount
+            )
+
+    return deleted_count
