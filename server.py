@@ -4,6 +4,7 @@ from database import (
     initialize_database,
     get_cache_stats
 )
+from logging_config import configure_logging
 
 # MCP 서버 객체 생성
 mcp = MCPServer(
@@ -58,6 +59,7 @@ def get_database_status() -> dict:
     return get_cache_stats()
 
 def main():
+    configure_logging()
 
     # 표준 입출력 방식으로 MCP 서버 실행
     mcp.run(transport="stdio")

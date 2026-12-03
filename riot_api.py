@@ -1,5 +1,6 @@
 import os
 import httpx 
+import logging
 
 from dotenv import load_dotenv
 from pathlib import Path
@@ -18,6 +19,7 @@ load_dotenv(Path(__file__).with_name(".env"))
 API_KEY = os.getenv("RIOT_API_KEY")
 REGION = os.getenv("RIOT_REGION", "kr")
 ROUTING = os.getenv("RIOT_ROUTING", "asia")
+logger = logging.getLogger(__name__)
 
 # 공통 API 요청 함수
 def request_api(url, params=None): # DRY(Dont Repeat Yourself) 원칙 적용 : 반복되는 코드를 함수로 묶어 재사용
@@ -89,12 +91,12 @@ def get_match_detail(match_id, use_cache=True):
 
         if cached_data is not None:
 
-            print (f"[CACHE HIT] Match: {match_id}")
+            logger.info("[CACHE HIT] Match: %s", match_id)
 
             return cached_data
 
     # 2. API 요청
-    print(f"[API REQUEST] Match: {match_id}")
+    logger.info("[API REQUEST] Match: %s", match_id)
 
     url = (
         f"https://{ROUTING}.api.riotgames.com"
@@ -120,12 +122,12 @@ def get_match_timeline(match_id, use_cache=True):
         cached_data = get_cached_timeline(match_id)
 
         if cached_data is not None:
-            print(f"[CACHE HIT] Timeline: {match_id}")
+            logger.info("[CACHE HIT] Timeline: %s", match_id)
 
             return cached_data
 
     # 2. API 요청
-    print(f"[API REQUEST] Timeline: {match_id}")
+    logger.info("[API REQUEST] Timeline: %s", match_id)
 
     url = (
         f"https://{ROUTING}.api.riotgames.com"

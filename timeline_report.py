@@ -29,7 +29,12 @@ from timeline import (
     analyze_gold_swings
 )
 
+from logging_config import configure_logging
+
 def main():
+
+    configure_logging()
+
     try:
         # 1. 듀오 계정 설정 불러오기
         players = load_players()

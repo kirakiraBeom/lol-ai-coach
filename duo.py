@@ -15,7 +15,11 @@ from analyzer import (
     analyze_combinations
 )
 
+from logging_config import configure_logging
+
 def main():
+
+    configure_logging() # 로그 설정
 
     try:
 
