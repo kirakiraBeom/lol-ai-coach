@@ -1,3 +1,15 @@
+import httpx
+import logging
+
+from functools import wraps
+
+from coach_service import fetch_player_profile
+
+from coach_service import(
+    fetch_player_profile,
+    fetch_duo_profile
+)
+
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from database import (
@@ -5,6 +17,16 @@ from database import (
     get_cache_stats
 )
 from logging_config import configure_logging
+
+from coach_service import (
+    fetch_player_profile,
+    fetch_duo_profile,
+    fetch_recent_matches,
+    fetch_duo_analysis,
+    fetch_champion_combinations
+)
+
+logger = logging.getLogger(__name__)
 
 # MCP 서버 객체 생성
 mcp = MCPServer(
@@ -15,6 +37,95 @@ mcp = MCPServer(
         "분석하기 위한 AI 코칭 서버입니다."
     )
 )
+
+def handle_tool_errors(func):
+    """ MCP 도구에서 발생하는 예상 가능한 오류를 처리한다. """
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+
+        try:
+            return func(*args, **kwargs)
+
+        except httpx.HTTPStatusError as error:
+
+            status = error.response.status_code
+
+            message = {
+                400: "잘못된 Riot API 요청입니다.",
+                401: "Riot API 인증에 실패했습니다.",
+                403: "Riot API 접근 권한이 없습니다.",
+                404: "요청한 계정 또는 경기 정보를 찾을 수 없습니다.",
+                429: "Riot API 요청 제한에 도달했습니다. 잠시 후 다시 시도해주세요.",
+                500: "Riot API 서버 오류가 발생했습니다."
+            }
+
+            logger.warning(
+                "Riot API 요청 실패: HTTP %s",
+                status
+            )
+
+            raise ToolError(
+                message.get(
+                    status,
+                    "Riot API 응답 오류가 발생했습니다. "
+                )
+            ) from None
+
+        except httpx.TimeoutException:
+            raise ToolError(
+                "Riot API 응답시간이 초과되었습니다. "
+            ) from None
+
+        except httpx.RequestError:
+            raise ToolError(
+                "Riot API에 연결할 수 없습니다."
+            ) from None
+
+        except FileNotFoundError:
+            raise ToolError(
+                "필요한 설정 파일을 찾을 수 없습니다."
+            ) from None
+
+        except ValueError:
+            raise ToolError(
+                "입력값 또는 프로젝트 설정을 확인해 주세요."
+            ) from None
+
+    return wrapper
+
+@mcp.tool()
+@handle_tool_errors
+def get_duo_profile() -> dict:
+    """
+    설정 파일에 등록된 서포터와 원거리 딜러
+    계정의 현재 솔로 랭크 및 승률을 조회한다.
+    """
+
+    return fetch_duo_profile()
+
+
+@mcp.tool()
+@handle_tool_errors
+def get_player_profile(
+    game_name: str,
+    tag_line: str
+) -> dict:
+    """
+    Riot ID의 게임 이름과 태그를 입력받아
+    현재 솔로 랭크 및 승률을 조회한다.
+    """
+
+    if not game_name.strip() or not tag_line.strip():
+
+        raise ToolError(
+            "게임 이름과 태그를 모두 입력해야 합니다."
+        )
+
+    return fetch_player_profile(
+        game_name.strip(),
+        tag_line.strip()
+    )
 
 @mcp.tool()
 def test_connection() -> dict:
@@ -67,3 +178,54 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+@mcp.tool()
+@handle_tool_errors
+def get_recent_matches(
+    game_name: str,
+    tag_line: str,
+    count: int = 5
+) -> dict:
+    """
+    지정된 Riot 계정의 최근 솔로 랭크 경기를 조회한다.
+    경기 수는 1~20이며 다시하기 경기는 제외한다.
+    """
+
+    if not 1 <= count <= 20:
+        raise ToolError("경기 수는 1~20이어야 합니다.")
+
+    return fetch_recent_matches(
+        game_name,
+        tag_line,
+        count
+    )
+
+
+@mcp.tool()
+@handle_tool_errors
+def analyze_duo_matches(count: int = 20) -> dict:
+    """
+    등록된 두 계정의 최근 공통 솔로 랭크 경기를 분석한다.
+    전체 듀오 승률, 바텀 듀오 승률, 평균 KDA를 반환한다.
+    count는 각 계정에서 조회할 최근 경기 수이며 1~20이다.
+    """
+
+    if not 1 <= count <= 20:
+        raise ToolError("조회 경기 수는 1~20이어야 합니다.")
+
+    return fetch_duo_analysis(count)
+
+
+@mcp.tool()
+@handle_tool_errors
+def get_champion_combinations(count: int = 20) -> dict:
+    """
+    등록된 바텀 듀오의 챔피언 조합별 경기 수,
+    승리, 패배 및 승률을 조회한다.
+    count는 각 계정에서 조회할 최근 경기 수이며 1~20이다.
+    """
+
+    if not 1 <= count <= 20:
+        raise ToolError("조회 경기 수는 1~20이어야 합니다.")
+
+    return fetch_champion_combinations(count)
