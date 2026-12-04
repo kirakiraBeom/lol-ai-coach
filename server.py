@@ -26,6 +26,10 @@ from coach_service import (
     fetch_champion_combinations
 )
 
+from coach_service import fetch_match_timeline_analysis
+
+from coach_service import collect_duo_history_data
+
 logger = logging.getLogger(__name__)
 
 # MCP 서버 객체 생성
@@ -229,3 +233,39 @@ def get_champion_combinations(count: int = 20) -> dict:
         raise ToolError("조회 경기 수는 1~20이어야 합니다.")
 
     return fetch_champion_combinations(count)
+
+@mcp.tool()
+@handle_tool_errors
+def analyze_match_timeline(
+    match_id: str | None = None
+) -> dict:
+    """
+    등록된 바텀 듀오의 경기 타임라인을 분석한다.
+
+    경기 ID를 생략하면 최근 바텀 듀오 경기를 분석한다.
+    시간대별 골드 격차, 데스 패턴, 오브젝트,
+    건물 파괴 및 주요 골드 변화 구간을 반환한다.
+    """
+
+    return fetch_match_timeline_analysis(match_id)
+
+
+@mcp.tool()
+@handle_tool_errors
+def collect_duo_history(count: int = 10) -> dict:
+    """
+    등록된 바텀 듀오의 최근 경기 상세 정보와
+    타임라인을 수집하여 SQLite에 저장한다.
+
+    count는 각 계정에서 조회할 최근 경기 수이며
+    1~20 사이의 값을 사용한다.
+
+    다시하기 및 바텀 듀오가 아닌 경기는 제외한다.
+    """
+
+    if not 1 <= count <= 20:
+        raise ToolError(
+            "조회 경기 수는 1~20이어야 합니다."
+        )
+
+    return collect_duo_history_data(count)
