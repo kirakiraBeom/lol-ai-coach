@@ -10,6 +10,13 @@ from coach_service import (
     collect_duo_matches
 )
 
+from coach_service import (
+    build_bot_gold_report,
+    find_latest_bot_match,
+    collect_duo_history_data,
+    summarize_gold_swings
+)
+
 
 class TestCoachService(unittest.TestCase):
 
@@ -151,6 +158,156 @@ class TestCoachService(unittest.TestCase):
 
         mock_players.assert_not_called()
 
+    
+    def test_bot_gold_report(self):
+
+        support = {
+            "differences": [
+                {"minute": 5, "gold_diff": 200},
+                {"minute": 10, "gold_diff": 500}
+            ]
+        }
+
+        adc = {
+            "differences": [
+                {"minute": 5, "gold_diff": -300},
+                {"minute": 10, "gold_diff": -1000}
+            ]
+        }
+
+        result = build_bot_gold_report(
+            support,
+            adc
+        )
+
+        self.assertEqual(len(result), 2)
+
+        self.assertEqual(
+            result[0]["bot_gold_diff"],
+            -100
+        )
+
+        self.assertEqual(
+            result[1]["bot_gold_diff"],
+            -500
+        )
+
+
+    def test_bot_gold_common_minutes(self):
+
+        support = {
+            "differences": [
+                {"minute": 5, "gold_diff": 100},
+                {"minute": 10, "gold_diff": 200}
+            ]
+        }
+
+        adc = {
+            "differences": [
+                {"minute": 10, "gold_diff": 300},
+                {"minute": 15, "gold_diff": 400}
+            ]
+        }
+
+        result = build_bot_gold_report(
+            support,
+            adc
+        )
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["minute"], 10)
+        self.assertEqual(result[0]["bot_gold_diff"], 500)
+
+
+    def test_empty_bot_gold_report(self):
+
+        result = build_bot_gold_report(
+            None,
+            None
+        )
+
+        self.assertEqual(result, [])
+
+
+    @patch("coach_service.analyze_match")
+    @patch("coach_service.get_match_detail")
+    @patch("coach_service.get_match_ids")
+    def test_find_latest_bot_match(
+        self,
+        mock_ids,
+        mock_detail,
+        mock_analyze
+    ):
+
+        mock_ids.return_value = [
+            "KR_1",
+            "KR_2",
+            "KR_3"
+        ]
+
+        mock_analyze.side_effect = [
+            {
+                "remake": True,
+                "duo_type": "BOT_DUO"
+            },
+            {
+                "remake": False,
+                "duo_type": "BOT_DUO"
+            }
+        ]
+
+        result = find_latest_bot_match({
+            "support": "support-test",
+            "adc": "adc-test"
+        })
+
+        self.assertEqual(result, "KR_2")
+
+        self.assertEqual(
+            mock_detail.call_count,
+            2
+        )
+
+
+    @patch("coach_service.get_duo_puuids")
+    def test_invalid_history_count(
+        self,
+        mock_puuids
+    ):
+
+        with self.assertRaises(ValueError):
+
+            collect_duo_history_data(0)
+
+        mock_puuids.assert_not_called()
+
+
+    def test_summarize_gold_swings(self):
+
+        swings = [{
+            "start": 600000,
+            "end": 660000,
+            "before": 1000,
+            "after": -1000,
+            "change": -2000,
+            "events": [{
+                "timestamp": 630000,
+                "type": "CHAMPION_KILL",
+                "killerId": 1,
+                "victimId": 6
+            }]
+        }]
+
+        result = summarize_gold_swings(swings)
+
+        self.assertEqual(result[0]["start"], "10:00")
+        self.assertEqual(result[0]["end"], "11:00")
+        self.assertEqual(result[0]["change"], -2000)
+
+        self.assertEqual(
+            result[0]["events"][0]["time"],
+            "10:30"
+        )
 
 if __name__ == "__main__":
     unittest.main()
