@@ -175,16 +175,6 @@ def get_database_status() -> dict:
 
     return get_cache_stats()
 
-def main():
-    configure_logging()
-
-    # 표준 입출력 방식으로 MCP 서버 실행
-    mcp.run(transport="stdio")
-
-
-if __name__ == "__main__":
-    main()
-
 @mcp.tool()
 @handle_tool_errors
 def get_recent_matches(
@@ -289,3 +279,13 @@ def analyze_duo_history() -> dict:
     """
 
     return fetch_duo_history_analysis()
+
+def main():
+    configure_logging()
+
+    # 표준 입출력 방식으로 MCP 서버 실행
+    mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()

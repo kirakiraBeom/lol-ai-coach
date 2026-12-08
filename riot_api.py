@@ -1,6 +1,7 @@
 import os
 import httpx 
 import logging
+import time
 
 from dotenv import load_dotenv
 from pathlib import Path
@@ -21,25 +22,79 @@ REGION = os.getenv("RIOT_REGION", "kr")
 ROUTING = os.getenv("RIOT_ROUTING", "asia")
 logger = logging.getLogger(__name__)
 
+# API 요청 재시도 설정
+MAX_RETRIES = 3
+MAX_RETRY_DELAY = 10  # seconds
+
+
 # 공통 API 요청 함수
-def request_api(url, params=None): # DRY(Dont Repeat Yourself) 원칙 적용 : 반복되는 코드를 함수로 묶어 재사용
-    
+def request_api(url, params=None):
+
     if not API_KEY:
         raise ValueError("RIOT_API_KEY가 설정되지 않았습니다.")
 
     headers = {
         "X-Riot-Token": API_KEY
     }
-    response = httpx.get(
-        url,
-        headers=headers,
-        params=params,
-        timeout=10.0
-    )
 
-    response.raise_for_status()  # 요청 실패 시 예외 발생
+    # 최초 요청 1회 + 최대 재시도 2회
+    for attempt in range(MAX_RETRIES + 1):
 
-    return response.json()
+        response = httpx.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=10.0
+        )
+
+        # HTTP 429가 아니면 기존 방식으로 처리
+        if response.status_code != 429:
+
+            response.raise_for_status()
+
+            return response.json()
+
+        # 최대 재시도 횟수에 도달하면 예외 발생
+        if attempt == MAX_RETRIES:
+
+            logger.warning(
+                "Riot API 최대 재시도 횟수 초과"
+            )
+
+            response.raise_for_status()
+
+        # Retry-After 헤더 조회
+        retry_after = response.headers.get("Retry-After")
+
+        try:
+            wait_time = int(retry_after)
+
+        except (TypeError, ValueError):
+
+            logger.warning(
+                "유효한 Retry-After 헤더가 없습니다."
+            )
+
+            response.raise_for_status()
+
+        # 잘못된 대기 시간 또는 허용 시간 초과
+        if not 0 <= wait_time <= MAX_RETRY_DELAY:
+
+            logger.warning(
+                "허용 범위를 벗어난 재시도 대기 시간: %s초",
+                wait_time
+            )
+
+            response.raise_for_status()
+
+        logger.warning(
+            "Riot API 요청 제한: %s초 후 재시도 (%s/%s)",
+            wait_time,
+            attempt + 1,
+            MAX_RETRIES
+        )
+
+        time.sleep(wait_time)
 
 # 1. 라이엇 계정 조회
 def get_account(game_name, tag):
