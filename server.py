@@ -30,6 +30,8 @@ from coach_service import fetch_match_timeline_analysis
 
 from coach_service import collect_duo_history_data
 
+from coach_service import fetch_duo_history_analysis
+
 logger = logging.getLogger(__name__)
 
 # MCP 서버 객체 생성
@@ -269,3 +271,21 @@ def collect_duo_history(count: int = 10) -> dict:
         )
 
     return collect_duo_history_data(count)
+
+@mcp.tool()
+@handle_tool_errors
+def analyze_duo_history() -> dict:
+    """
+    SQLite에 저장된 바텀 듀오 경기의 누적 통계를 분석한다.
+
+    전체 승률, 평균 15분 골드 격차, 평균 듀오 데스,
+    골드 우위 및 열세 상황별 승률을 반환한다.
+
+    분석 대상은 현재 캐시에 저장된 경기이며,
+    등록된 계정의 PUUID 조회를 제외하면
+    경기 데이터는 Riot API에서 다시 요청하지 않는다.
+
+    분석 가능한 경기가 없으면 stats는 None이다.
+    """
+
+    return fetch_duo_history_analysis()

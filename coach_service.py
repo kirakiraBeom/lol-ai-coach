@@ -34,6 +34,18 @@ from timeline import (
     format_timestamp
 )
 
+from database import(
+    initialize_database,
+    get_cached_timeline,
+    get_cached_match,
+    get_cached_match_ids
+)
+
+from history import(
+    analyze_history_match,
+    calculate_history_stats,
+)
+
 def fetch_player_profile(game_name, tag_line):
     """ Riot 계정 및 솔로 랭크 정보를 조회한다. """
 
@@ -653,4 +665,60 @@ def collect_duo_history_data(count=10):
         "collected_matches": collected,
         "skipped_count": len(skipped),
         "skipped_matches": skipped
+    }
+
+def fetch_duo_history_analysis():
+    """ SQLite에 저장된 바텀 듀오 경기의 누적 통계를 분석한다. """
+
+    initialize_database()
+
+    # 경기 상세와 타임라인이 모두 저장된 경기 조회
+    match_ids = get_cached_match_ids(
+        require_timeline=True
+    )
+
+    # 분석할 캐시가 없다면 API를 호출하지 않는다.
+    if not match_ids:
+        return {
+            "cached_match_count": 0,
+            "analyzed_match_count": 0,
+            "skipped_match_count": 0,
+            "stats": None
+        }
+
+    # 등록된 두 계정의 PUUID 조회
+    puuids = get_duo_puuids()
+
+    results = []
+
+    for match_id in match_ids:
+
+        match = get_cached_match(match_id)
+
+        timeline = get_cached_timeline(match_id)
+
+        if match is None or timeline is None:
+            continue
+
+        # 기존 DAY 7 분석 함수 재사용
+        result = analyze_history_match(
+            match,
+            timeline,
+            puuids["support"],
+            puuids["adc"]
+        )
+
+        if result is not None:
+            results.append(result)
+
+    # 전체 누적 통계 계산
+    stats = calculate_history_stats(results)
+
+    return {
+        "cached_match_count": len(match_ids),
+        "analyzed_match_count": len(results),
+        "skipped_match_count": (
+            len(match_ids) - len(results)
+        ),
+        "stats": stats
     }
