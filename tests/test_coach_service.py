@@ -17,6 +17,8 @@ from coach_service import (
     summarize_gold_swings
 )
 
+from coach_service import fetch_duo_history_analysis
+
 
 class TestCoachService(unittest.TestCase):
 
@@ -308,6 +310,203 @@ class TestCoachService(unittest.TestCase):
             result[0]["events"][0]["time"],
             "10:30"
         )
+
+    @patch("coach_service.get_duo_puuids")
+    @patch("coach_service.get_cached_match_ids")
+    @patch("coach_service.initialize_database")
+    def test_empty_duo_history(
+        self,
+        mock_initialize,
+        mock_match_ids,
+        mock_puuids
+    ):
+
+        mock_match_ids.return_value = []
+
+        result = fetch_duo_history_analysis()
+
+        self.assertEqual(
+            result["cached_match_count"],
+            0
+        )
+
+        self.assertEqual(
+            result["analyzed_match_count"],
+            0
+        )
+
+        self.assertEqual(
+            result["skipped_match_count"],
+            0
+        )
+
+        self.assertIsNone(result["stats"])
+
+        mock_initialize.assert_called_once()
+
+        mock_match_ids.assert_called_once_with(
+            require_timeline=True
+        )
+
+        mock_puuids.assert_not_called()
+
+    
+    @patch("coach_service.calculate_history_stats")
+    @patch("coach_service.analyze_history_match")
+    @patch("coach_service.get_cached_timeline")
+    @patch("coach_service.get_cached_match")
+    @patch("coach_service.get_duo_puuids")
+    @patch("coach_service.get_cached_match_ids")
+    @patch("coach_service.initialize_database")
+    def test_duo_history_analysis(
+        self,
+        mock_initialize,
+        mock_match_ids,
+        mock_puuids,
+        mock_match,
+        mock_timeline,
+        mock_analyze,
+        mock_stats
+    ):
+
+        mock_match_ids.return_value = [
+            "KR_1",
+            "KR_2"
+        ]
+
+        mock_puuids.return_value = {
+            "support": "support-test",
+            "adc": "adc-test"
+        }
+
+        mock_match.return_value = {
+            "sample": "match"
+        }
+
+        mock_timeline.return_value = {
+            "sample": "timeline"
+        }
+
+        mock_analyze.side_effect = [
+            {"win": True},
+            {"win": False}
+        ]
+
+        mock_stats.return_value = {
+            "total": 2,
+            "wins": 1,
+            "losses": 1,
+            "win_rate": 50.0
+        }
+
+        result = fetch_duo_history_analysis()
+
+        self.assertEqual(
+            result["cached_match_count"],
+            2
+        )
+
+        self.assertEqual(
+            result["analyzed_match_count"],
+            2
+        )
+
+        self.assertEqual(
+            result["skipped_match_count"],
+            0
+        )
+
+        self.assertEqual(
+            result["stats"]["win_rate"],
+            50.0
+        )
+
+        self.assertEqual(
+            mock_analyze.call_count,
+            2
+        )
+
+        mock_stats.assert_called_once_with([
+            {"win": True},
+            {"win": False}
+        ])
+
+    @patch("coach_service.calculate_history_stats")
+    @patch("coach_service.analyze_history_match")
+    @patch("coach_service.get_cached_timeline")
+    @patch("coach_service.get_cached_match")
+    @patch("coach_service.get_duo_puuids")
+    @patch("coach_service.get_cached_match_ids")
+    @patch("coach_service.initialize_database")
+    def test_duo_history_skipped_matches(
+        self,
+        mock_initialize,
+        mock_match_ids,
+        mock_puuids,
+        mock_match,
+        mock_timeline,
+        mock_analyze,
+        mock_stats
+    ):
+
+        mock_match_ids.return_value = [
+            "KR_1",
+            "KR_2",
+            "KR_3"
+        ]
+
+        mock_puuids.return_value = {
+            "support": "support-test",
+            "adc": "adc-test"
+        }
+
+        mock_match.return_value = {
+            "sample": "match"
+        }
+
+        mock_timeline.side_effect = [
+            {"sample": "timeline"},
+            None,
+            {"sample": "timeline"}
+        ]
+
+        mock_analyze.side_effect = [
+            {"win": True},
+            None
+        ]
+
+        mock_stats.return_value = {
+            "total": 1,
+            "wins": 1,
+            "losses": 0,
+            "win_rate": 100.0
+        }
+
+        result = fetch_duo_history_analysis()
+
+        self.assertEqual(
+            result["cached_match_count"],
+            3
+        )
+
+        self.assertEqual(
+            result["analyzed_match_count"],
+            1
+        )
+
+        self.assertEqual(
+            result["skipped_match_count"],
+            2
+        )
+
+        self.assertEqual(
+            mock_analyze.call_count,
+            2
+        )
+
+        mock_stats.assert_called_once_with([
+            {"win": True}
+        ])
 
 if __name__ == "__main__":
     unittest.main()
