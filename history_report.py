@@ -14,7 +14,10 @@ from history import (
     calculate_history_stats
 )
 
+from coach_service import fetch_duo_history_analysis
+
 def format_rate(rate):
+    """승률 데이터를 출력용 문자열로 변환한다."""
 
     if rate is None:
         return "데이터 없음"
@@ -22,56 +25,9 @@ def format_rate(rate):
     return f"{rate:.2f}%"
 
 def main():
-    initialize_database()
+    result = fetch_duo_history_analysis()
 
-    match_ids = get_cached_match_ids(
-        require_timeline=True
-    )
-
-    if not match_ids:
-        print("분석 가능한 저장 경기가 없습니다.")
-        return
-
-    players = load_players()
-
-    support = players["support"]
-    adc = players["adc"]
-
-    support_account = get_account(
-        support["game_name"],
-        support["tag_line"]
-    )
-
-    adc_account = get_account(
-        adc["game_name"],
-        adc["tag_line"]
-    )
-
-    support_puuid = support_account["puuid"]
-    adc_puuid = adc_account["puuid"]
-
-    results = []
-
-    for match_id in match_ids:
-
-        match = get_cached_match(match_id)
-
-        timeline = get_cached_timeline(match_id)
-
-        if match is None or timeline is None:
-            continue
-
-        result = analyze_history_match(
-            match,
-            timeline,
-            support_puuid,
-            adc_puuid
-        )
-
-        if result is not None:
-            results.append(result)
-
-    stats = calculate_history_stats(results)
+    stats = result["stats"]
 
     if stats is None:
         print("분석 가능한 바텀 듀오 경기가 없습니다.")
@@ -94,7 +50,7 @@ def main():
     )
 
     print(
-        f'평균 듀오 데스'
+        f'평균 듀오 데스: '
         f'{stats["average_duo_deaths"]:.1f}회'
     )
 
@@ -119,5 +75,6 @@ def main():
         format_rate(stats["behind_win_rate"])
     )
 
+
 if __name__ == "__main__":
-    main()    
+    main()
