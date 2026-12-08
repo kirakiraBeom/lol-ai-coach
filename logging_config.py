@@ -14,5 +14,6 @@ def configure_logging(level=logging.INFO):
             "%(message)s"
         ),
         datefmt="%Y-%m-%d %H:%M:%S",
-        stream=sys.stderr
+        stream=sys.stderr,
+        force=True
     )
