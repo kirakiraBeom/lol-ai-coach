@@ -12,6 +12,8 @@ from coach_service import(
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
 from database import (
     initialize_database,
     get_cache_stats
@@ -100,7 +102,13 @@ def handle_tool_errors(func):
 
     return wrapper
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="듀오 랭크 정보 조회",
+        read_only_hint=True,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def get_duo_profile() -> dict:
     """
@@ -110,8 +118,13 @@ def get_duo_profile() -> dict:
 
     return fetch_duo_profile()
 
-
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="플레이어 랭크 정보 조회",
+        read_only_hint=True,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def get_player_profile(
     game_name: str,
@@ -133,7 +146,13 @@ def get_player_profile(
         tag_line.strip()
     )
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="MCP 서버 연결 확인",
+        read_only_hint=True,
+        open_world_hint=False
+    )
+)
 def test_connection() -> dict:
     """ LOL AI Coach 서버의 연결 상태를 확인 """
 
@@ -142,7 +161,13 @@ def test_connection() -> dict:
         "message": "LOL AI Coach MCP 서버에 연결되었습니다."
     }
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="KDA 계산",
+        read_only_hint=True,
+        open_world_hint=False
+    )
+)
 def calculate_kda(
     kills: int,
     deaths: int,
@@ -164,7 +189,15 @@ def calculate_kda(
         "kda": round(kda, 2)
     }
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="데이터베이스 상태 조회",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False
+    )
+)
 def get_database_status() -> dict:
     """ 
     데이터베이스에 저장된 경기 상세 정보,
@@ -175,7 +208,15 @@ def get_database_status() -> dict:
 
     return get_cache_stats()
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="최근 솔로 랭크 경기 조회",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def get_recent_matches(
     game_name: str,
@@ -197,7 +238,15 @@ def get_recent_matches(
     )
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="최근 듀오 경기 분석",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def analyze_duo_matches(count: int = 20) -> dict:
     """
@@ -212,7 +261,15 @@ def analyze_duo_matches(count: int = 20) -> dict:
     return fetch_duo_analysis(count)
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="바텀 듀오 챔피언 조합 분석",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def get_champion_combinations(count: int = 20) -> dict:
     """
@@ -226,7 +283,15 @@ def get_champion_combinations(count: int = 20) -> dict:
 
     return fetch_champion_combinations(count)
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="경기 타임라인 분석",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def analyze_match_timeline(
     match_id: str | None = None
@@ -242,7 +307,15 @@ def analyze_match_timeline(
     return fetch_match_timeline_analysis(match_id)
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="바텀 듀오 경기 데이터 수집",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def collect_duo_history(count: int = 10) -> dict:
     """
@@ -262,7 +335,15 @@ def collect_duo_history(count: int = 10) -> dict:
 
     return collect_duo_history_data(count)
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="바텀 듀오 누적 경기 분석",
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True
+    )
+)
 @handle_tool_errors
 def analyze_duo_history() -> dict:
     """
