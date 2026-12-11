@@ -1,4 +1,3 @@
-
 import unittest
 import json
 import sqlite3
@@ -14,7 +13,9 @@ from server import (
     mcp,
     test_connection,
     calculate_kda,
-    get_database_status
+    get_database_status,
+    get_player_profile,
+    get_recent_matches
 )
 
 
@@ -356,5 +357,122 @@ class TestToolErrorHandling(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             failing_tool()
+class TestToolInputValidation(unittest.TestCase):
+
+    @patch("server.fetch_player_profile")
+    def test_player_profile_normalizes_riot_id(
+        self,
+        mock_fetch
+    ):
+        """프로필 조회 전 Riot ID의 공백을 제거한다."""
+
+        mock_fetch.return_value = {"status": "success"}
+
+        result = get_player_profile(
+            "  TestPlayer  ",
+            "  KR1  "
+        )
+
+        mock_fetch.assert_called_once_with(
+            "TestPlayer",
+            "KR1"
+        )
+
+        self.assertEqual(
+            result,
+            {"status": "success"}
+        )
+
+    @patch("server.fetch_player_profile")
+    def test_player_profile_rejects_blank_riot_id(
+        self,
+        mock_fetch
+    ):
+        """비어 있는 Riot ID는 프로필 조회 전에 차단한다."""
+
+        cases = [
+            ("", "KR1"),
+            ("   ", "KR1"),
+            ("TestPlayer", ""),
+            ("TestPlayer", "   ")
+        ]
+
+        for game_name, tag_line in cases:
+
+            with self.subTest(
+                game_name=game_name,
+                tag_line=tag_line
+            ):
+
+                with self.assertRaisesRegex(
+                    ToolError,
+                    "게임 이름과 태그를 모두 입력해야 합니다."
+                ):
+                    get_player_profile(
+                        game_name,
+                        tag_line
+                    )
+
+        mock_fetch.assert_not_called()
+
+    @patch("server.fetch_recent_matches")
+    def test_recent_matches_normalizes_riot_id(
+        self,
+        mock_fetch
+    ):
+        """최근 경기 조회 전 Riot ID의 공백을 제거한다."""
+
+        mock_fetch.return_value = {"matches": []}
+
+        result = get_recent_matches(
+            "  TestPlayer  ",
+            "  KR1  ",
+            5
+        )
+
+        mock_fetch.assert_called_once_with(
+            "TestPlayer",
+            "KR1",
+            5
+        )
+
+        self.assertEqual(
+            result,
+            {"matches": []}
+        )
+
+    @patch("server.fetch_recent_matches")
+    def test_recent_matches_rejects_blank_riot_id(
+        self,
+        mock_fetch
+    ):
+        """비어 있는 Riot ID는 경기 조회 전에 차단한다."""
+
+        cases = [
+            ("", "KR1"),
+            ("   ", "KR1"),
+            ("TestPlayer", ""),
+            ("TestPlayer", "   ")
+        ]
+
+        for game_name, tag_line in cases:
+
+            with self.subTest(
+                game_name=game_name,
+                tag_line=tag_line
+            ):
+
+                with self.assertRaisesRegex(
+                    ToolError,
+                    "게임 이름과 태그를 모두 입력해야 합니다."
+                ):
+                    get_recent_matches(
+                        game_name,
+                        tag_line,
+                        5
+                    )
+
+        mock_fetch.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

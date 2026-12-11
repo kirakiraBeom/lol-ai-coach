@@ -140,6 +140,23 @@ def handle_tool_errors(func):
 
     return wrapper
 
+def normalize_riot_id(
+    game_name: str,
+    tag_line: str
+) -> tuple[str, str]:
+    """Riot ID의 앞뒤 공백을 제거하고 빈 값을 검사한다."""
+
+    game_name = game_name.strip()
+    tag_line = tag_line.strip()
+
+    if not game_name or not tag_line:
+
+        raise ToolError(
+            "게임 이름과 태그를 모두 입력해야 합니다."
+        )
+
+    return game_name, tag_line
+
 @mcp.tool(
     annotations=ToolAnnotations(
         title="듀오 랭크 정보 조회",
@@ -173,15 +190,14 @@ def get_player_profile(
     현재 솔로 랭크 및 승률을 조회한다.
     """
 
-    if not game_name.strip() or not tag_line.strip():
-
-        raise ToolError(
-            "게임 이름과 태그를 모두 입력해야 합니다."
-        )
+    game_name, tag_line = normalize_riot_id(
+        game_name,
+        tag_line
+    )
 
     return fetch_player_profile(
-        game_name.strip(),
-        tag_line.strip()
+        game_name,
+        tag_line
     )
 
 @mcp.tool(
@@ -267,8 +283,10 @@ def get_recent_matches(
     경기 수는 1~20이며 다시하기 경기는 제외한다.
     """
 
-    if not 1 <= count <= 20:
-        raise ToolError("경기 수는 1~20이어야 합니다.")
+    game_name, tag_line = normalize_riot_id(
+        game_name,
+        tag_line
+    )
 
     return fetch_recent_matches(
         game_name,
