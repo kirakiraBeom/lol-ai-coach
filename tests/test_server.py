@@ -15,7 +15,8 @@ from server import (
     calculate_kda,
     get_database_status,
     get_player_profile,
-    get_recent_matches
+    get_recent_matches,
+    analyze_match_timeline
 )
 
 
@@ -471,6 +472,99 @@ class TestToolInputValidation(unittest.TestCase):
                         tag_line,
                         5
                     )
+
+        mock_fetch.assert_not_called()
+
+    @patch("server.fetch_match_timeline_analysis")
+    def test_timeline_default_match_id(
+        self,
+        mock_fetch
+    ):
+        """경기 ID를 생략하면 None을 전달한다."""
+
+        mock_fetch.return_value = {"status": "success"}
+
+        result = analyze_match_timeline()
+
+        mock_fetch.assert_called_once_with(None)
+
+        self.assertEqual(
+            result,
+            {"status": "success"}
+        )
+
+    @patch("server.fetch_match_timeline_analysis")
+    def test_timeline_explicit_none(
+        self,
+        mock_fetch
+    ):
+        """None을 직접 전달하는 경우도 허용한다."""
+
+        mock_fetch.return_value = {"status": "success"}
+
+        analyze_match_timeline(None)
+
+        mock_fetch.assert_called_once_with(None)
+
+    @patch("server.fetch_match_timeline_analysis")
+    def test_timeline_valid_match_id(
+        self,
+        mock_fetch
+    ):
+        """정상 형식의 경기 ID를 전달한다."""
+
+        mock_fetch.return_value = {"status": "success"}
+
+        analyze_match_timeline("KR_1234567890")
+
+        mock_fetch.assert_called_once_with(
+            "KR_1234567890"
+        )
+
+    @patch("server.fetch_match_timeline_analysis")
+    def test_timeline_normalizes_match_id(
+        self,
+        mock_fetch
+    ):
+        """경기 ID의 앞뒤 공백을 제거한다."""
+
+        mock_fetch.return_value = {"status": "success"}
+
+        analyze_match_timeline(
+            "  KR_1234567890  "
+        )
+
+        mock_fetch.assert_called_once_with(
+            "KR_1234567890"
+        )
+
+    @patch("server.fetch_match_timeline_analysis")
+    def test_timeline_rejects_invalid_match_id(
+        self,
+        mock_fetch
+    ):
+        """잘못된 경기 ID는 분석 전에 차단한다."""
+
+        cases = [
+            "",
+            "   ",
+            "KR1234567890",
+            "KR_ABC",
+            "KR_",
+            "_1234567890",
+            "KR_123/extra",
+            "KR_１２３"
+        ]
+
+        for match_id in cases:
+
+            with self.subTest(match_id=match_id):
+
+                with self.assertRaisesRegex(
+                    ToolError,
+                    "경기 ID는 KR_1234567890과 같은 형식이어야 합니다."
+                ):
+                    analyze_match_timeline(match_id)
 
         mock_fetch.assert_not_called()
 

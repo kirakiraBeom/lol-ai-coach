@@ -2,6 +2,7 @@ import httpx
 import logging
 import json
 import sqlite3
+import re
 
 from functools import wraps
 
@@ -156,6 +157,26 @@ def normalize_riot_id(
         )
 
     return game_name, tag_line
+
+def normalize_match_id(
+    match_id: str | None
+) -> str | None:
+    """선택적 경기 ID의 공백을 제거하고 형식을 검사한다."""
+
+    if match_id is None:
+        return None
+
+    match_id = match_id.strip()
+
+    if not re.fullmatch(
+        r"[A-Z][A-Z0-9]*_[0-9]+",
+        match_id
+    ):
+        raise ToolError(
+            "경기 ID는 KR_1234567890과 같은 형식이어야 합니다."
+        )
+
+    return match_id
 
 @mcp.tool(
     annotations=ToolAnnotations(
@@ -360,6 +381,8 @@ def analyze_match_timeline(
     시간대별 골드 격차, 데스 패턴, 오브젝트,
     건물 파괴 및 주요 골드 변화 구간을 반환한다.
     """
+
+    match_id = normalize_match_id(match_id)
 
     return fetch_match_timeline_analysis(match_id)
 
