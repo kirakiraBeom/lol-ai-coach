@@ -1,11 +1,11 @@
 # LOL AI COACH MCP — 개발 현황
 
-- 작성 기준: 2026-12-08 (KST)
+- 작성 기준: 2026-12-11 (KST)
 - 저장소: https://github.com/kirakiraBeom/lol-ai-coach
 - 브랜치: `main`
-- 확인한 코드 HEAD: `af38814891a681b28b3bdd6e4be423ecb6a1fab1`
-- 로컬 Git 상태: 사용자 보고 기준 `origin/main`과 동기화, working tree clean (문서 작성 전)
-- 현재 단계: DAY 8 PART 4-1 코드 구현·커밋 완료, 실행 검증 잔여 항목 확인 후 PART 4-2 진입
+- 확인한 코드 HEAD: `b51e80ecdde9396e5432094576f1124d51cd3f29`
+- 로컬 Git 상태: STEP 5 예외 처리 1차 구현 및 기존 테스트 검증 사용자 보고; 미푸시 변경의 실제 diff 및 working tree 상태 미확인.
+- 현재 단계: DAY 8 PART 4-2 STEP 1~4 완료, STEP 5 예외 처리 자동 테스트 진행 예정.
 
 ## 1. 개발 로드맵
 
@@ -22,8 +22,8 @@
 | DAY 8 PART 2 Riot API 및 듀오 서비스 | 완료(기존 인계) |
 | DAY 8 PART 3-1 타임라인 서비스 | 완료(기존 인계) |
 | DAY 8 PART 3-2 누적 분석 및 CLI 리팩토링 | 완료(기존 인계) |
-| DAY 8 PART 4-1 서버 안정화 | 코드/커밋 완료, 일부 실행 검증 미기록 |
-| DAY 8 PART 4-2 MCP 최종 통합 테스트 | 다음 단계 |
+| DAY 8 PART 4-1 서버 안정화 | 완료(코드 확인 및 사용자 실행 보고) |
+| DAY 8 PART 4-2 MCP 최종 통합 테스트 | 진행 중: STEP 1~4 완료, STEP 5 진행 중 |
 | DAY 9 ChatGPT 연동 | 예정 |
 | DAY 10 최종 완성 | 예정 |
 
@@ -32,7 +32,7 @@
 - Windows / VSCode / PowerShell / Python `.venv`, `D:\lol-ai-coach`.
 - Riot Personal API 승인 완료(사용자 보고).
 - GitHub `requirements.txt` 확인: `mcp==2.3.0`, `mcp-types==2.3.0`, `httpx==0.28.1`, `python-dotenv==1.2.4` 등 고정.
-- MCP 2.3.0 `MCPServer` 및 stdio 구조 유지. Inspector 연결/호출 성공 이력은 기존 인계에 있으나 이번 코드 기준 재검증 결과는 별도 확인 필요.
+- MCP 2.3.0 `MCPServer` 및 stdio 구조 유지. Inspector 연결 및 Tool 11개 호출, Annotation 적용 후 메타데이터 11개 및 대표 Tool 4개 재호출 성공(사용자 보고).
 
 ## 3. 코드 지도
 
@@ -65,7 +65,7 @@
 
 ### 사용자 실행 보고(2026-12-08)
 
-`python -m unittest discover -s tests -v` → `Ran 45 tests in 0.250s`, `OK`. 이 실행은 최종 HEAD 확정 전 이루어졌으며 이후 Logging 커밋 후 전체 재실행 결과는 아직 전달되지 않았다.
+`python -m unittest discover -s tests -v` → `Ran 45 tests in 0.250s`, `OK`. 이 실행은 당시 최종 HEAD 확정 전 이루어졌다. 이후 2026-12-08 전체 45개(0.233초) 및 pip check 정상, `force=True` 적용 후 전체 45개 및 로그 형식·stdout/stderr 분리 정상(사용자 보고, 후자 실행 시간 미전달). 아래 표는 당시 기준이다.
 
 | 파일 | 통과 |
 |---|---:|
@@ -80,6 +80,7 @@
 
 ### Git 커밋
 
+- `82ddab6` — `fix: enforce consistent stderr logging configuration`
 - `af38814` — `refactor: improve logging configuration`
 - `af697f6` — `fix: stabilize MCP startup and handle Riot API rate limits`
 - `98eb08c` — `test: add cumulative history service tests`
@@ -106,25 +107,48 @@
 
 ## 6. 잔여 확인 및 개선 사항
 
-- [ ] 최종 커밋 기준 전체 단위 테스트/`python -m pip check` 확인(이전 실행 통과 이력은 있음).
-- [ ] stdout/stderr 분리 실측 결과 확인. 기존 테스트 로그는 지정한 포맷과 다른 Rich 스타일로 출력됨. `basicConfig()`의 기존 핸들러 영향 여부는 미확인.
-- [ ] 최종 코드 기준 Inspector 회귀 테스트(11개 등록 및 대표 5개 호출) 결과 확인. 이미 실행했다면 요약만 기록하면 됨.
+- [x] PART 4-1 잔여 단위 테스트 및 pip check 확인(사용자 보고; 최종 PART 4-2 변경 후 재검증 예정).
+- [x] 기존 RichHandler로 인해 basicConfig 설정이 적용되지 않는 현상 확인 및 `force=True` 수정, stdout/stderr 분리와 로그 형식 검증(사용자 보고, 수정 커밋 확인).
+- [x] Inspector Tool 11개 등록 및 정상 호출, Annotation 적용 후 대표 Tool 4개 재호출(사용자 보고).
+- [ ] STEP 5 예외 처리 자동 테스트 및 Inspector 오류 응답 검증.
+- [ ] 최종 PART 4-2 코드 기준 전체 테스트, pip check, Inspector 회귀 검증.
 - [ ] `riot_api.py` 주석의 '최대 재시도 2회'를 실제 상수 3회와 일치시키기(동작 변경 불필요).
 - [ ] `server.py`의 중복 `coach_service` import 정리.
 - [ ] README에서 SQLite/MCP 개발 상태 등 오래된 설명 갱신.
 
 위 항목은 코드에서 확인한 개선점 또는 미전달 검증 결과이며 모두 실제 결함이라고 단정하지 않는다.
 
-## 7. 다음 작업: DAY 8 PART 4-2
+## 7. DAY 8 PART 4-2 진행 상태
 
-1. PART 4-1 미기록 검증 결과를 정리하고 완료 확정(중복 실행이 불필요하면 기존 결과를 기록).
-2. MCP Tool 11개 통합 테스트(정상 입력, 잘못된 입력, 경계값, 응답 구조, 부작용).
-3. MCP SDK 2.3.0에서 지원하는 Tool Annotations 인터페이스를 확인하고 실제 동작에 맞게 적용.
-4. 예외 처리, 입력 검증, 민감정보 노출 및 로그 보안 검토.
-5. 잔여 주석/import 정리 및 README 갱신.
-6. 전체 회귀 테스트, Inspector 검증, Git Commit & Push.
-7. DAY 9 ChatGPT 연동으로 이동.
+| STEP | 작업 | 상태 |
+|---|---|---|
+| 1 | PART 4-1 잔여 실행 검증 | 완료 |
+| 2 | MCP Tool 11개 정상 호출 통합 테스트 | 완료(사용자 보고) |
+| 3 | Tool Annotations 개념 및 SDK 인터페이스 확인 | 완료 |
+| 4 | Tool Annotations 구현 및 자동 테스트 | 완료 |
+| 5 | 예외 처리 개선 | 1차 구현 및 기존 테스트 검증 사용자 보고, 신규 테스트 예정 |
+| 6 | 입력값 및 경계값 검증 | 예정 |
+| 7 | API Key 및 개인정보 보안 검토 | 예정 |
+| 8 | 기존 코드 리팩토링 | 예정 |
+| 9 | README.md 최신화 | 예정 |
+| 10 | 최종 단위 테스트 및 Inspector 검증 | 예정 |
+| 11 | 프로젝트 관리 문서 갱신 | 예정(중간 갱신 병행) |
+| 12 | Git Commit & Push | 예정 |
+
+### STEP 4 검증 근거
+
+- GitHub 직접 확인: `b51e80e` (`feat: add MCP tool annotations and metadata tests`), `server.py` 및 `tests/test_server.py` 변경. 메타데이터 테스트 4개 추가.
+- SDK 사용자 실행 결과: `mcp.list_tools()`는 인자 없는 비동기 메서드, Tool 객체 11개 반환. Annotation Python 필드는 snake_case, MCP Alias는 camelCase.
+- 사용자 실행 보고: Annotation 11개, Inspector 대표 Tool 4개, 서버 테스트 9개 및 전체 테스트 49개 통과. 정확한 실행 시간 미전달. 직접 테스트 실행은 하지 않음.
+- 테스트 구성: analyzer 5, coach_service 14, database 5, history 3, riot_api 6, server 9, timeline 7 (합계 49).
+
+### STEP 5 현재 상태 및 다음 작업
+
+- 2026-12-11 사용자 보고: `server.py` 예외 처리 1차 구현 및 기존 회귀 검증 완료(서버 9개, 전체 49개 기준). GitHub 코드 HEAD에는 아직 해당 수정이 없으며 로컬 diff 및 실행 시간은 미확인.
+- 예정/보고된 변경: ToolError 재발생, sqlite3.Error, JSONDecodeError, PermissionError 처리, get_database_status에 공통 데코레이터 적용. 신규 로그는 원본 예외 문자열 대신 함수명과 고정 메시지를 사용.
+- 다음: `tests/test_server.py`에 Mock side_effect 기반 예외 처리 테스트 추가, 기존 HTTP/Timeout/RequestError/FileNotFoundError/ValueError 처리 및 신규 예외 분기 검증. 이후 Inspector 오류 응답 확인 및 코드 커밋.
+- STEP 5 완료 전까지 신규 테스트 통과 및 예외 처리 코드 Push는 미확인 상태로 유지한다.
 
 ## 8. 문서 운영
 
-`HANDOFF_LOG.md`의 새 기록을 확인하고 이 문서를 갱신한다. 아직 로컬에서 실행하지 않은 테스트는 통과로 표시하지 않는다. 문서 작성 이후 발생한 커밋은 다음 작업에서 확인한다.
+`HANDOFF_LOG.md`의 새 기록을 확인하고 이 문서를 갱신한다. 아직 로컬에서 실행하지 않은 테스트는 통과로 표시하지 않는다. 문서 작성 이후 발생한 커밋은 다음 작업에서 확인한다. 사용자 승인 범위 내에서 관리 문서는 연결 도구로 직접 갱신하고 문서 전용 커밋으로 분리한다.

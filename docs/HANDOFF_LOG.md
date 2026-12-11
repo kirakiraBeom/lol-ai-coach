@@ -2,6 +2,30 @@
 
 최신 기록을 위에 추가한다. 이미 반영된 기록은 지우지 않고 상태만 표시한다. 비밀값, 전체 로그, 실제 플레이어 정보는 남기지 않는다.
 
+## H-20261211-02 — 프로젝트 관리 문서 자동 갱신 운영
+
+- 작성일: 2026-12-11 (KST)
+- 출발 → 대상: 01 메인 개발 → 전체 세션
+- 상태: PROJECT_STATUS.md 및 PROJECT_GUIDE.md에 반영
+- 확인 코드 커밋: `b51e80ecdde9396e5432094576f1124d51cd3f29`
+- 결정: 사용자 요청에 따라 관리 문서(PROJECT_STATUS.md, HANDOFF_LOG.md, PROJECT_GUIDE.md)의 직접 갱신을 위임받음. 의미 있는 작업 완료 및 검증 보고 시 최신 GitHub 문서를 읽고 기존 기록을 보존하여 문서 전용 커밋으로 갱신한다.
+- 범위 제한: 소스 수정, 코드 커밋/Push, 로드맵 변경은 별도 승인 필요. README 변경은 기능/사용법 변경 단계에서 검토한다. 로컬 미푸시 코드 및 실행은 직접 확인한 것으로 기록하지 않는다.
+- 동기화: 원격 문서 커밋 이후 사용자는 로컬 코드 변경을 보존하며 Git 동기화한다. 충돌 또는 권한 오류 시 자동 덮어쓰기 금지.
+- 다음 작업: STEP 5 예외 처리 자동 테스트.
+
+## H-20261211-01 — MCP 통합 검증, Tool Annotations 및 예외 처리 1차 구현
+
+- 작성일: 2026-12-11 (KST)
+- 출발 → 대상: 01 메인 개발 → 01 다음 작업 / 04 코드 리뷰
+- 상태: PROJECT_STATUS.md에 반영
+- 단계: DAY 8 PART 4-2 STEP 1~4 완료, STEP 5 진행 중
+- 확인 코드 커밋: `82ddab6` (Logging), `b51e80e` (Annotation 및 테스트)
+- GitHub 직접 확인: Annotation 관련 server.py, tests/test_server.py 및 신규 비동기 테스트 4개. STEP 5 변경은 아직 원격 미반영.
+- 사용자 검증 보고: Logging force=True 적용 후 형식 및 stdout/stderr 분리 정상, pip check 정상, Inspector Tool 11개 정상 호출. Annotation 11개 및 대표 Tool 4개 정상, 서버 테스트 9개 및 전체 49개 통과. 정확한 최종 실행 시간 미전달.
+- STEP 5 사용자 보고: 예외 처리 1차 구현 및 기존 테스트 검증 완료. ToolError 재발생, SQLite/JSON/권한 예외 분기, get_database_status 데코레이터 추가는 로컬 구현 보고 기준이며 실제 diff 미확인.
+- 미확인 사항: STEP 5 신규 자동 테스트, Inspector 오류 응답, 로컬 변경의 최종 코드 커밋.
+- 다음 작업: Mock side_effect 기반 예외 처리 테스트 작성.
+
 ## H-20261208-02 — PART 4-1 코드 안정화 및 Git 동기화
 
 - 작성일: 2026-12-08 (KST)
