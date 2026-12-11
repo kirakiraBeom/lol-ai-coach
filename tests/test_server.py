@@ -16,7 +16,10 @@ from server import (
     get_database_status,
     get_player_profile,
     get_recent_matches,
-    analyze_match_timeline
+    analyze_match_timeline,
+    analyze_duo_matches,
+    get_champion_combinations,
+    collect_duo_history
 )
 
 
@@ -567,6 +570,175 @@ class TestToolInputValidation(unittest.TestCase):
                     analyze_match_timeline(match_id)
 
         mock_fetch.assert_not_called()
+
+class TestNumericInputValidation(unittest.TestCase):
+
+    def assert_count_validation(
+        self,
+        tool,
+        service_name,
+        args,
+        default_count
+    ):
+        """경기 조회 Tool의 공통 입력 검증을 검사한다."""
+
+        with patch(service_name) as mock_fetch:
+
+            mock_fetch.return_value = {
+                "status": "success"
+            }
+
+            # 정상 입력 및 경계값 검사
+            for count in (1, 2, 19, 20):
+
+                with self.subTest(count=count):
+
+                    mock_fetch.reset_mock()
+
+                    result = tool(*args, count=count)
+
+                    mock_fetch.assert_called_once_with(
+                        *args, count
+                    )
+
+                    self.assertEqual(
+                        result,
+                        {"status": "success"}
+                    )
+
+            # 기본값 검사
+            mock_fetch.reset_mock()
+
+            tool(*args)
+
+            mock_fetch.assert_called_once_with(
+                *args, default_count
+            )
+
+            # 허용 범위를 벗어난 입력 검사
+            mock_fetch.reset_mock()
+
+            for count in (-1, 0, 21):
+
+                with self.subTest(count=count):
+
+                    with self.assertRaisesRegex(
+                        ToolError,
+                        "조회 경기 수는 1~20이어야 합니다."
+                    ):
+                        tool(*args, count=count)
+
+            # 잘못된 자료형 검사
+            for count in (3.5, 5.0, "5", True, False, None):
+
+                with self.subTest(count=count):
+
+                    with self.assertRaisesRegex(
+                        ToolError,
+                        "조회 경기 수는 정수여야 합니다."
+                    ):
+                        tool(*args, count=count)
+
+            mock_fetch.assert_not_called()
+
+    def test_recent_matches_count_validation(self):
+        """최근 경기 조회 수를 검증한다."""
+
+        self.assert_count_validation(
+            get_recent_matches,
+            "server.fetch_recent_matches",
+            ("TestPlayer", "KR1"),
+            5
+        )
+
+    def test_duo_matches_count_validation(self):
+        """듀오 경기 분석의 조회 수를 검증한다."""
+
+        self.assert_count_validation(
+            analyze_duo_matches,
+            "server.fetch_duo_analysis",
+            (),
+            20
+        )
+
+    def test_champion_combinations_count_validation(self):
+        """챔피언 조합 분석의 조회 수를 검증한다."""
+
+        self.assert_count_validation(
+            get_champion_combinations,
+            "server.fetch_champion_combinations",
+            (),
+            20
+        )
+
+    def test_collect_duo_history_count_validation(self):
+        """듀오 경기 데이터 수집의 조회 수를 검증한다."""
+
+        self.assert_count_validation(
+            collect_duo_history,
+            "server.collect_duo_history_data",
+            (),
+            10
+        )
+
+    def test_kda_all_zero(self):
+        """킬, 데스, 어시스트가 모두 0인 경우를 검증한다."""
+
+        result = calculate_kda(0, 0, 0)
+
+        self.assertEqual(
+            result["kda"],
+            0.0
+        )
+
+    def test_kda_rejects_negative_values(self):
+        """각 매개변수의 음수 입력을 차단한다."""
+
+        cases = [
+            (-1, 2, 3),
+            (5, -1, 3),
+            (5, 2, -1)
+        ]
+
+        for values in cases:
+
+            with self.subTest(values=values):
+
+                with self.assertRaisesRegex(
+                    ToolError,
+                    "킬, 데스, 어시스트는 음수가 될 수 없습니다."
+                ):
+                    calculate_kda(*values)
+
+    def test_kda_rejects_non_integer_values(self):
+        """각 매개변수의 잘못된 자료형을 차단한다."""
+
+        invalid_values = (
+            3.5,
+            5.0,
+            "5",
+            True,
+            False,
+            None
+        )
+
+        for value in invalid_values:
+
+            cases = [
+                (value, 2, 3),
+                (5, value, 3),
+                (5, 2, value)
+            ]
+
+            for values in cases:
+
+                with self.subTest(values=values):
+
+                    with self.assertRaisesRegex(
+                        ToolError,
+                        "킬, 데스, 어시스트는 정수여야 합니다."
+                    ):
+                        calculate_kda(*values)
 
 if __name__ == "__main__":
     unittest.main()

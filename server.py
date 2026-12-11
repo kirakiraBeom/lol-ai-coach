@@ -178,6 +178,19 @@ def normalize_match_id(
 
     return match_id
 
+def validate_match_count(count: int) -> None:
+    """경기 조회 수의 자료형과 허용 범위를 검사한다."""
+
+    if type(count) is not int:
+        raise ToolError(
+            "조회 경기 수는 정수여야 합니다."
+        )
+
+    if not 1 <= count <= 20:
+        raise ToolError(
+            "조회 경기 수는 1~20이어야 합니다."
+        )
+
 @mcp.tool(
     annotations=ToolAnnotations(
         title="듀오 랭크 정보 조회",
@@ -250,9 +263,19 @@ def calculate_kda(
 ) -> dict:
     """ 킬, 데스, 어시스트를 입력받아 KDA를 계산 """
 
+    # 정수 자료형 검증
+    for value in (kills, deaths, assists):
+
+        if type(value) is not int:
+            raise ToolError(
+                "킬, 데스, 어시스트는 정수여야 합니다."
+            )
+
     # 음수 입력 검증
     if min(kills, deaths, assists) < 0:
-        raise ToolError("킬, 데스, 어시스트는 음수가 될 수 없습니다.")
+        raise ToolError(
+            "킬, 데스, 어시스트는 음수가 될 수 없습니다."
+        )
 
     # 데스가 0인 경우 분모를 1로 처리
     kda = (kills + assists) / max(deaths, 1)
@@ -309,6 +332,8 @@ def get_recent_matches(
         tag_line
     )
 
+    validate_match_count(count)
+
     return fetch_recent_matches(
         game_name,
         tag_line,
@@ -333,8 +358,7 @@ def analyze_duo_matches(count: int = 20) -> dict:
     count는 각 계정에서 조회할 최근 경기 수이며 1~20이다.
     """
 
-    if not 1 <= count <= 20:
-        raise ToolError("조회 경기 수는 1~20이어야 합니다.")
+    validate_match_count(count)
 
     return fetch_duo_analysis(count)
 
@@ -408,10 +432,7 @@ def collect_duo_history(count: int = 10) -> dict:
     다시하기 및 바텀 듀오가 아닌 경기는 제외한다.
     """
 
-    if not 1 <= count <= 20:
-        raise ToolError(
-            "조회 경기 수는 1~20이어야 합니다."
-        )
+    validate_match_count(count)
 
     return collect_duo_history_data(count)
 
