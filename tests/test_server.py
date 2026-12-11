@@ -1,5 +1,10 @@
 
 import unittest
+import json
+import sqlite3
+import httpx
+
+from server import handle_tool_errors
 
 from unittest.mock import patch
 
@@ -203,7 +208,153 @@ class TestMCPToolMetadata(unittest.IsolatedAsyncioTestCase):
         }
 
         self.assertEqual(actual, expected)
+class TestToolErrorHandling(unittest.TestCase):
 
+    def assert_tool_error(self, error, expected_message):
+        """가상 예외가 올바른 ToolError로 변환되는지 검증한다."""
 
+        @handle_tool_errors
+        def failing_tool():
+            raise error
+
+        with self.assertRaises(ToolError) as context:
+            failing_tool()
+
+        self.assertEqual(
+            str(context.exception),
+            expected_message
+        )
+
+    def test_http_status_errors(self):
+        """HTTP 상태 코드별 오류 메시지를 검증한다."""
+
+        cases = {
+            400: "잘못된 Riot API 요청입니다.",
+            401: "Riot API 인증에 실패했습니다.",
+            403: "Riot API 접근 권한이 없습니다.",
+            404: "요청한 계정 또는 경기 정보를 찾을 수 없습니다.",
+            429: "Riot API 요청 제한에 도달했습니다. 잠시 후 다시 시도해주세요.",
+            500: "Riot API 서버 오류가 발생했습니다.",
+            503: "Riot API 응답 오류가 발생했습니다. "
+        }
+
+        for status, expected in cases.items():
+
+            with self.subTest(status=status):
+
+                request = httpx.Request(
+                    "GET",
+                    "https://example.com"
+                )
+
+                response = httpx.Response(
+                    status,
+                    request=request
+                )
+
+                error = httpx.HTTPStatusError(
+                    "가상 HTTP 오류",
+                    request=request,
+                    response=response
+                )
+
+                self.assert_tool_error(error, expected)
+
+    def test_timeout_error(self):
+
+        self.assert_tool_error(
+            httpx.ReadTimeout("가상 응답 시간 초과"),
+            "Riot API 응답시간이 초과되었습니다. "
+        )
+
+    def test_request_error(self):
+
+        self.assert_tool_error(
+            httpx.ConnectError("가상 연결 오류"),
+            "Riot API에 연결할 수 없습니다."
+        )
+
+    def test_file_not_found_error(self):
+
+        self.assert_tool_error(
+            FileNotFoundError("가상 파일 없음"),
+            "필요한 설정 파일을 찾을 수 없습니다."
+        )
+
+    def test_value_error(self):
+
+        self.assert_tool_error(
+            ValueError("가상 설정 오류"),
+            "입력값 또는 프로젝트 설정을 확인해 주세요."
+        )
+
+    @patch("server.get_cache_stats")
+    @patch("server.initialize_database")
+    def test_database_error(
+        self,
+        mock_initialize,
+        mock_stats
+    ):
+        """실제 DB Tool에서 SQLite 오류 변환을 검증한다."""
+
+        mock_stats.side_effect = sqlite3.OperationalError(
+            "database is locked"
+        )
+
+        with self.assertRaises(ToolError) as context:
+            get_database_status()
+
+        self.assertEqual(
+            str(context.exception),
+            "데이터베이스 처리 중 오류가 발생했습니다."
+        )
+
+        mock_initialize.assert_called_once()
+        mock_stats.assert_called_once()
+
+    def test_json_decode_error(self):
+
+        self.assert_tool_error(
+            json.JSONDecodeError(
+                "가상 JSON 오류",
+                "invalid json",
+                0
+            ),
+            "JSON 데이터 형식이 올바르지 않습니다."
+        )
+
+    def test_permission_error(self):
+
+        self.assert_tool_error(
+            PermissionError("가상 권한 오류"),
+            "필요한 파일에 접근할 권한이 없습니다."
+        )
+
+    def test_tool_error_passthrough(self):
+        """기존 ToolError 객체가 그대로 전달되는지 검증한다."""
+
+        original_error = ToolError("기존 Tool 오류")
+
+        @handle_tool_errors
+        def failing_tool():
+            raise original_error
+
+        with self.assertRaises(ToolError) as context:
+            failing_tool()
+
+        self.assertIs(
+            context.exception,
+            original_error
+        )
+
+    def test_unexpected_error(self):
+        """예상하지 못한 오류를 숨기지 않는지 검증한다."""
+
+        @handle_tool_errors
+        def failing_tool():
+            raise RuntimeError("가상 프로그래밍 오류")
+
+        with self.assertRaises(RuntimeError):
+            failing_tool()
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,7 @@
 import httpx
 import logging
+import json
+import sqlite3
 
 from functools import wraps
 
@@ -54,6 +56,9 @@ def handle_tool_errors(func):
 
         try:
             return func(*args, **kwargs)
+        
+        except ToolError:
+            raise
 
         except httpx.HTTPStatusError as error:
 
@@ -93,6 +98,39 @@ def handle_tool_errors(func):
         except FileNotFoundError:
             raise ToolError(
                 "필요한 설정 파일을 찾을 수 없습니다."
+            ) from None
+
+        except sqlite3.Error:
+
+            logger.error(
+                "데이터베이스 처리 실패: %s",
+                func.__name__
+            )
+
+            raise ToolError(
+                "데이터베이스 처리 중 오류가 발생했습니다."
+            ) from None
+
+        except json.JSONDecodeError:
+
+            logger.error(
+                "JSON 데이터 처리 실패: %s",
+                func.__name__
+            )
+
+            raise ToolError(
+                "JSON 데이터 형식이 올바르지 않습니다."
+            ) from None
+
+        except PermissionError:
+
+            logger.error(
+                "파일 접근 권한 오류: %s",
+                func.__name__
+            )
+
+            raise ToolError(
+                "필요한 파일에 접근할 권한이 없습니다."
             ) from None
 
         except ValueError:
@@ -198,8 +236,9 @@ def calculate_kda(
         open_world_hint=False
     )
 )
+@handle_tool_errors
 def get_database_status() -> dict:
-    """ 
+    """
     데이터베이스에 저장된 경기 상세 정보,
     타임라인 및 분석 가능한 경기 개수를 조회한다.
     """
