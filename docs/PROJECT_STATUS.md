@@ -1,11 +1,11 @@
 # LOL AI COACH MCP — 개발 현황
 
-- 확인 기준: 2026-12-11 10:42 KST
+- 확인 기준: 2026-12-11 15:43 KST
 - 저장소: https://github.com/kirakiraBeom/lol-ai-coach
 - 브랜치: `main`
 - 리베이스된 검증 대상 코드 커밋: `5d120b338989421058eae45da76f235b4ef3c6c1`
-- 현재 검증 대상 코드: `c61e50dfb4e7ede5e724791f89597bc48649c12c`. GitHub `main`과 로컬 `origin/main`은 `87c3fa295960f2796c7c3fa052f1279b5bc3c747`로 일치하며 로컬이 코드 커밋 1개 앞선다. 작업 시작 시 미커밋 변경은 없었다.
-- 현재 단계: 01-2 메인 개발 세션에서 STEP 6-1과 STEP 6-2 완료 확정. 다음은 STEP 6-3 숫자 입력 및 경계값 검증.
+- 현재 검증 대상 코드: `b10bd4ac2641db498b8a158cc1cb2bdd1cbd42fd`. 원격 `main`과 로컬 `origin/main`은 `4012d4b`로 일치하고 로컬 코드가 1커밋 앞선다. 작업 시작 시 미커밋 변경은 없었다.
+- 현재 단계: 01-2에서 STEP 6-3 완료 확정, 다음은 STEP 6-4 Pydantic과 MCP Input Schema. 현재 커밋의 테스트 재실행에서 실패 1개 항목을 확인했다.
 
 ## 1. 개발 로드맵
 
@@ -127,7 +127,7 @@
 | 3 | Tool Annotations 개념 및 SDK 인터페이스 확인 | 완료 |
 | 4 | Tool Annotations 구현 및 자동 테스트 | 완료 |
 | 5 | 예외 처리 개선 | 완료(01-2 메인 개발 세션 확정) |
-| 6 | 입력값 및 경계값 검증 | 진행 중. STEP 6-1·6-2 완료, 다음은 STEP 6-3 |
+| 6 | 입력값 및 경계값 검증 | 진행 중. STEP 6-1~6-3 완료 확정, 다음은 STEP 6-4. STEP 6-3 재검증 이슈 확인 필요 |
 | 7 | API Key 및 개인정보 보안 검토 | 예정 |
 | 8 | 기존 코드 리팩토링 | 예정 |
 | 9 | README.md 최신화 | 예정 |
@@ -142,7 +142,16 @@
 - 사용자 실행 보고: Annotation 11개, Inspector 대표 Tool 4개, 서버 테스트 9개 및 전체 테스트 49개 통과. 정확한 실행 시간 미전달. 직접 테스트 실행은 하지 않음.
 - 테스트 구성: analyzer 5, coach_service 14, database 5, history 3, riot_api 6, server 9, timeline 7 (합계 49).
 
-### STEP 6-1·6-2 완료와 다음 작업
+### STEP 6-3 완료 확정 및 현재 코드 검증
+
+- 01-2 메인 개발 세션은 STEP 6-3 완료와 STEP 6-4 Pydantic과 MCP Input Schema 진입을 확정했다(사용자 전달). 현재 커밋에서 재현된 테스트 실패는 아래에 별도로 기록한다.
+- `server.py`의 `validate_match_count()`는 경기 수가 1~20 사이 정수인지 검사한다. 현재 코드에서는 `get_recent_matches()`, `analyze_duo_matches()`, `collect_duo_history()` 3개가 이 함수를 호출한다. `calculate_kda()`는 킬·데스·어시스트가 정수인지 확인한다.
+- `tests/test_server.py`에 `TestNumericInputValidation` 테스트 7개가 추가됐다. 사용자 실행 보고는 신규 7개, 서버 35개, 전체 75개 통과다. 사용자 실행 당시 커밋과 실행 시간은 미확인이다.
+- Codex 직접 실행(2026-12-11 15:43:12 KST 시작, `b10bd4a`): 신규 테스트, 서버 테스트, 전체 테스트에서 모두 `test_champion_combinations_count_validation`이 실패했다. 전체 75개 실행(0.387초), 실패 5건·오류 2건은 모두 이 테스트의 입력별 검사와 마지막 호출 확인에서 발생했다. `pip check`는 통과했다.
+- 원인: `get_champion_combinations()`는 공통 함수 없이 범위만 비교한다. 그래서 소수와 `True`가 검사에서 빠져나가고, 문자열과 `None`은 안내 메시지 대신 Python 자료형 오류를 일으킨다. 실제 Riot 요청과 운영 DB 변경 없이, 가짜 조회 함수와 임시 테스트 DB로 확인했다.
+- 다음 단계는 STEP 6-4다. 넘어가기 전 01-2 세션에서 챔피언 조합 도구의 공통 검사 누락과 사용자 실행 결과가 나온 코드 버전을 확인할 필요가 있다. PART 4-2 최종 회귀 검증은 미완료다.
+
+### 이전 단계 기록: STEP 6-1·6-2 완료
 
 - STEP 6-1 `df0a28a`: `normalize_riot_id()`가 이름과 태그의 앞뒤 공백을 없애고 빈 값을 거부한다. `get_player_profile()`, `get_recent_matches()`에 적용했고 서버 테스트 4개를 추가했다.
 - STEP 6-2 `c61e50d`: `normalize_match_id()`가 생략된 경기 ID를 허용하고, 값이 들어오면 앞뒤 공백을 제거한 뒤 형식을 검사한다. `analyze_match_timeline()`에 적용했다. 생략, 명시적 `None`, 정상 형식, 공백 정리, 잘못된 형식을 검증하는 테스트 5개를 추가했다.
