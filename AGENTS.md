@@ -97,9 +97,9 @@ Python 테스트는 프로젝트의 .venv 환경에서 실행한다.
 
 ## Git 안전 운영 규칙
 
-- 작업 시작 전 `git status -sb`와 `git fetch origin`으로 로컬 및 원격 상태를 확인한다.
+- 작업 시작 전 `git fetch origin`, `git status -sb`, `git rev-list --left-right --count HEAD...origin/main`으로 로컬과 원격 상태를 확인한다.
 - 진행 중인 Merge 또는 Rebase가 있는지 확인한다.
-- 작업 트리가 깨끗하고 원격 변경만 앞서 있다면 `git pull --ff-only origin main`으로 동기화한다.
+- 원격 변경이나 예상하지 못한 로컬 변경이 있으면 작업을 중단하고 보고한다. Pull 또는 Rebase는 사용자가 별도로 승인한 경우에만 실행한다.
 - 사용자 미커밋 변경 사항을 임의로 삭제하거나 덮어쓰지 않는다.
 - 로컬과 원격 브랜치가 서로 갈라진 경우 자동으로 통합하지 않고 원인과 해결 계획을 보고한다.
 - 관리 문서는 최신 원본과 기존 기록을 보존하며 수정한다.
@@ -109,3 +109,9 @@ Python 테스트는 프로젝트의 .venv 환경에서 실행한다.
 - Commit 및 Push는 사용자가 승인한 범위에서만 수행한다.
 - force push, reset --hard, rebase --skip 등 기존 작업을 잃을 수 있는 명령어를 임의로 사용하지 않는다.
 - 충돌 발생 시 기존 작업을 보존하고 해결 결과를 한국어로 보고한다.
+
+## 관리 문서 작성 담당
+
+Codex가 로컬 관리 문서(AGENTS.md, docs/PROJECT_GUIDE.md, docs/PROJECT_STATUS.md, docs/HANDOFF_LOG.md)를 전담 작성한다. ChatGPT 01~05 세션은 GitHub 문서를 조회하고 결정과 검증 결과를 Codex에 전달한다. 로컬 개발이나 Codex 문서 작업 중 ChatGPT 세션은 원격 문서를 수정하거나 커밋하지 않는다. 예외적인 원격 편집은 사용자가 별도로 승인하고 작성 권한을 인계한 뒤에만 진행한다.
+
+승인된 공유 절차는 코드 커밋 → Codex의 로컬 문서 갱신 → 문서 커밋 → 원격 상태 재확인 → Push 순서로 진행한다. 원격 변경, 예상하지 못한 로컬 변경, 충돌이 발견되면 변경을 보존하고 작업을 멈춰 보고한다.
